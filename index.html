@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bluebird Dental</title>
+  <meta name="description" content="A cozy 2D chibi dental clinic game featuring checkups, cavities, custom braces, root canals, and extractions." />
+  <meta name="theme-color" content="#3B9AE1" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Main 2D Canvas Stage -->
+    <canvas id="game-canvas" aria-label="Bluebird Dental clinic canvas"></canvas>
+
+    <!-- Non-overlapping single status toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Top HUD Bar -->
+    <header id="hud-top" class="hud-top">
+      <div class="hud-left">
+        <button id="btn-back" class="pill-btn hidden" type="button" aria-label="Return to Waiting Room">
+          ← Lobby
+        </button>
+        <div class="brand-badge">
+          <span class="mini-logo" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="28" height="28">
+              <rect width="40" height="40" rx="12" fill="var(--accent)" />
+              <path d="M12 18c0-5 3.6-8 8-8s8 3 8 8c0 3.3-1 7.2-1.8 10.6-.4 1.6-2.4 2-3.2.5l-1.5-3.2c-.6-1.2-2.4-1.2-3 0L17 29.1c-.8 1.5-2.8 1.1-3.2-.5C13 25.2 12 21.3 12 18z" fill="#fff"/>
+              <circle cx="24" cy="14" r="3.6" fill="#FF7EA5"/>
+              <path d="M27.3 13.6l2.4-.9-1.6 2z" fill="#FFD166"/>
+            </svg>
+          </span>
+          <div class="brand-text">
+            <strong>Bluebird Dental</strong>
+            <span id="view-label">Waiting Room</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stats-pill" aria-label="Clinic stats">
+          <span class="stat-item"><span class="stat-icon coin">$</span> <span id="stat-coins">100</span></span>
+          <span class="stat-sep"></span>
+          <span class="stat-item"><span class="stat-icon heart">♥</span> <span id="stat-hearts">0</span></span>
+          <span class="stat-sep"></span>
+          <span class="stat-item"><span class="stat-icon star">★</span> <span id="stat-stars">1</span></span>
+        </div>
+
+        <button id="btn-album" class="pill-btn" type="button">
+          <span class="btn-emoji" aria-hidden="true">📷</span>
+          <span>Album (<span id="album-count">0</span>)</span>
+        </button>
+
+        <button id="btn-customize" class="pill-btn accent-btn" type="button">
+          <span class="btn-emoji" aria-hidden="true">🎨</span>
+          <span>Customize</span>
+        </button>
+
+        <!-- Compact Audio Popover Button -->
+        <div class="audio-wrap">
+          <button id="btn-audio" class="icon-btn" type="button" aria-label="Audio settings" aria-expanded="false">
+            <span id="audio-icon">🔊</span>
+          </button>
+          <div id="audio-popover" class="popover hidden" role="dialog" aria-label="Sound and music controls">
+            <div class="popover-title">Sound &amp; Music</div>
+            <div class="track-group" role="radiogroup" aria-label="Background music track">
+              <button type="button" class="track-chip active" data-track="sunny">Sunny</button>
+              <button type="button" class="track-chip" data-track="lofi">Cozy Lofi</button>
+              <button type="button" class="track-chip" data-track="bossa">Bossa Cafe</button>
+            </div>
+            <label class="slider-row">
+              <span>Music <em id="music-vol-label">50%</em></span>
+              <input id="slider-music" type="range" min="0" max="100" value="50" />
+            </label>
+            <label class="slider-row">
+              <span>SFX <em id="sfx-vol-label">65%</em></span>
+              <input id="slider-sfx" type="range" min="0" max="100" value="65" />
+            </label>
+            <p class="popover-hint">SFX = tool sounds, bell &amp; chimes.</p>
+            <div class="mp3-row">
+              <label class="mini-file-btn" for="custom-mp3-input">+ Custom MP3</label>
+              <input id="custom-mp3-input" type="file" accept="audio/*" hidden />
+              <button id="btn-clear-mp3" type="button" class="mini-link-btn hidden">Use Synth</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Chairside Zoom + X-Ray Controls -->
+    <div id="chair-controls" class="chair-controls hidden">
+      <button id="btn-zoom" class="pill-btn compact" type="button">Zoom In (Z)</button>
+      <button id="btn-xray" class="pill-btn compact xray-btn hidden" type="button">X-Ray (X)</button>
+    </div>
+
+    <!-- Collapsible Side To-Do Checklist Drawer -->
+    <aside id="task-drawer" class="task-drawer hidden" aria-label="Visit checklist">
+      <button id="btn-drawer-toggle" class="drawer-toggle" type="button" title="Minimize checklist" aria-label="Minimize checklist">›</button>
+      <div class="drawer-content">
+        <div class="drawer-head">
+          <strong id="drawer-patient-name">Patient</strong>
+          <span id="drawer-visit-badge" class="visit-badge">Checkup</span>
+        </div>
+        <p id="drawer-hint" class="drawer-hint hidden"></p>
+        <ul id="task-list" class="task-list"></ul>
+      </div>
+    </aside>
+
+    <!-- Reopen tab when drawer minimized -->
+    <button id="btn-drawer-open" class="drawer-reopen hidden" type="button" aria-label="Open checklist">‹ Tasks</button>
+
+    <!-- Waiting Room Bottom Bar (Single Ring Bell Button) -->
+    <footer id="lobby-bar" class="bottom-bar lobby-bar">
+      <div class="footer-credit-wrap">
+        <button id="btn-credits" class="credit-chip" type="button" aria-label="Credits, Save & Feedback">
+          ⓘ Credits &amp; Feedback
+        </button>
+      </div>
+      <button id="btn-ring-bell" class="primary-pill bell-btn" type="button">
+        <span aria-hidden="true">🔔</span> Ring Bell
+      </button>
+      <div class="save-indicator" id="save-indicator" title="Progress saves automatically in this browser">
+        <span class="save-dot"></span> Saved
+      </div>
+    </footer>
+
+    <!-- Chairside Tool Dock -->
+    <div id="tool-dock" class="bottom-bar tool-dock hidden" role="toolbar" aria-label="Dental instruments">
+      <div id="tool-buttons" class="tool-buttons"></div>
+      <button id="btn-change-color" class="pill-btn compact color-chip-btn hidden" type="button">
+        <span id="color-chip-dot" class="color-dot"></span> Band Color
+      </button>
+    </div>
+
+    <!-- Auto-Closing HSL Color Wheel Popover (Braces Single-Color Picker) -->
+    <div id="color-wheel-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Pick braces band color">
+      <div class="modal-card compact-card">
+        <div class="modal-header">
+          <h3>Pick Band Color</h3>
+          <button type="button" class="close-btn" data-close="color-wheel-modal" aria-label="Close">×</button>
+        </div>
+        <p class="modal-sub">One color applies to the whole braces set. Wheel closes once picked.</p>
+        <div class="wheel-wrap">
+          <canvas id="color-wheel-canvas" width="220" height="220"></canvas>
+        </div>
+        <div id="wheel-swatches" class="swatch-row"></div>
+      </div>
+    </div>
+
+    <!-- Welcome Pop-Up Modal -->
+    <div id="welcome-modal" class="modal-backdrop welcome-backdrop" role="dialog" aria-modal="true" aria-label="Welcome to Bluebird Dental">
+      <div class="welcome-card">
+        <div class="welcome-logo">
+          <svg viewBox="0 0 180 150" width="150" height="125" aria-hidden="true">
+            <!-- Soft halo -->
+            <circle cx="90" cy="78" r="62" fill="#E6F4FE" />
+            <!-- Sparkles -->
+            <path d="M36 42l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFD166"/>
+            <path d="M148 54l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z" fill="#7CC4FA"/>
+            <circle cx="138" cy="112" r="4" fill="#FF9EC4"/>
+            <circle cx="44" cy="108" r="3.5" fill="#7DE2D1"/>
+            <!-- Pearly Tooth Badge -->
+            <path d="M56 76c0-20 14-31 34-31s34 11 34 31c0 16-4.5 34-8 46-2.2 7.5-12 8.2-15.6 1.2l-5.6-11c-1.8-3.6-7.8-3.6-9.6 0l-5.6 11c-3.6 7-13.4 6.3-15.6-1.2-3.5-12-8-30-8-46z"
+                  fill="#FFFFFF" stroke="#3B9AE1" stroke-width="5.5" stroke-linejoin="round"/>
+            <!-- Cute tooth smile -->
+            <circle cx="77" cy="80" r="3.6" fill="#2A4660"/>
+            <circle cx="103" cy="80" r="3.6" fill="#2A4660"/>
+            <ellipse cx="69" cy="87" rx="5.5" ry="3.2" fill="#FFB3CC" opacity="0.7"/>
+            <ellipse cx="111" cy="87" rx="5.5" ry="3.2" fill="#FFB3CC" opacity="0.7"/>
+            <path d="M84 85c2.5 3.6 9.5 3.6 12 0" fill="none" stroke="#2A4660" stroke-width="3.2" stroke-linecap="round"/>
+            <!-- Perched Pastel Bluebird -->
+            <ellipse cx="114" cy="40" rx="22" ry="17" fill="#4BA3E3" stroke="#2A6EA3" stroke-width="4"/>
+            <path d="M95 43c-8-2-15-8-17-12 7 0 14 2 18 6" fill="#4BA3E3" stroke="#2A6EA3" stroke-width="3.5" stroke-linejoin="round"/>
+            <ellipse cx="118" cy="46" rx="12" ry="9" fill="#BFE4FF"/>
+            <path d="M107 40c2-5 10-7 15-3-5 4-10 6-15 3z" fill="#7CC4FA"/>
+            <circle cx="123" cy="34" r="3.2" fill="#1F3B52"/>
+            <circle cx="124.2" cy="32.8" r="1.1" fill="#fff"/>
+            <path d="M135 35l10 3-9.5 4.2z" fill="#FFD166" stroke="#C98A1A" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M109 55l-2 5M119 55l2 5" stroke="#C98A1A" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1>Welcome to<br /><span>Bluebird Dental!</span></h1>
+        <p id="welcome-status" class="welcome-status hidden"></p>
+        <button id="btn-start" class="primary-pill start-btn" type="button">Open Clinic</button>
+        <p class="welcome-credit">Made by Emily Yim</p>
+      </div>
+    </div>
+
+    <!-- Customize Shop Modal (Themes + Bracket Shapes) -->
+    <div id="customize-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Customize clinic">
+      <div class="modal-card wide-card">
+        <div class="modal-header">
+          <div>
+            <h3>Customize Clinic</h3>
+            <p class="modal-sub">Spend coins on clinic room themes and cute bracket shapes.</p>
+          </div>
+          <button type="button" class="close-btn" data-close="customize-modal" aria-label="Close">×</button>
+        </div>
+        <div class="shop-section">
+          <h4>Clinic Room Themes</h4>
+          <div id="theme-grid" class="shop-grid"></div>
+        </div>
+        <div class="shop-section">
+          <h4>Braces Bracket Shapes</h4>
+          <div id="bracket-grid" class="shop-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Smile Album Pinboard Modal -->
+    <div id="album-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Smile Snapshot Album">
+      <div class="modal-card wide-card">
+        <div class="modal-header">
+          <div>
+            <h3>Smile Album</h3>
+            <p class="modal-sub">Saved keepsake snapshots of every happy smile you fixed.</p>
+          </div>
+          <button type="button" class="close-btn" data-close="album-modal" aria-label="Close">×</button>
+        </div>
+        <div id="album-grid" class="album-grid"></div>
+      </div>
+    </div>
+
+    <!-- Finish Visit Polaroid Summary Card -->
+    <div id="finish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Visit complete">
+      <div class="modal-card finish-card">
+        <div class="polaroid-frame">
+          <img id="finish-snapshot-img" alt="Patient finished smile snapshot" />
+          <div class="polaroid-caption">
+            <strong id="finish-patient-name">Patient</strong>
+            <span id="finish-visit-label">Checkup</span>
+          </div>
+        </div>
+        <h3 id="finish-title">Sparkling Smile!</h3>
+        <div id="finish-breakdown" class="reward-breakdown"></div>
+        <div class="finish-actions">
+          <button id="btn-snap-photo" class="pill-btn" type="button">📸 Snap Keepsake Photo</button>
+          <button id="btn-finish-lobby" class="primary-pill" type="button">Back to Waiting Room</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Credits, Save Data & Feedback Modal -->
+    <div id="credits-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Credits and feedback">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Credits &amp; Feedback</h3>
+          <button type="button" class="close-btn" data-close="credits-modal" aria-label="Close">×</button>
+        </div>
+        <div class="credits-body">
+          <div class="info-box">
+            <strong>Bluebird Dental</strong> <span id="credits-version">v1.0.0</span>
+            <p>Created by <strong id="credits-author">Emily Yim</strong>.</p>
+            <p class="muted">Original 2D clinic art rendered on HTML5 Canvas. All background music and sound effects are synthesized live via the Web Audio API — no copyrighted audio used.</p>
+          </div>
+
+          <div class="info-box">
+            <strong>Share Feedback</strong>
+            <p class="muted">Found a bug or have an idea for a new dental tool or cute theme? Let me know what you'd like to see next.</p>
+            <div class="feedback-actions">
+              <a id="feedback-link" class="primary-pill compact-link hidden" target="_blank" rel="noopener noreferrer">Open Feedback Form</a>
+              <button id="btn-copy-feedback" class="pill-btn compact" type="button">Copy Feedback Note</button>
+            </div>
+          </div>
+
+          <div class="info-box save-box">
+            <div>
+              <strong>Local Save Data</strong>
+              <p id="save-summary" class="muted">Coins, unlocks, and Smile Album photos save automatically in this browser.</p>
+            </div>
+            <div id="reset-controls">
+              <button id="btn-reset-ask" class="danger-link-btn" type="button">Reset Progress</button>
+              <div id="reset-confirm" class="reset-confirm hidden">
+                <span>Clear all saved progress?</span>
+                <button id="btn-reset-yes" class="danger-btn" type="button">Yes, Reset</button>
+                <button id="btn-reset-no" class="pill-btn compact" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ordered scripts (no ES modules so index.html works locally via file://, GitHub Pages, and itch.io) -->
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/gameplay.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

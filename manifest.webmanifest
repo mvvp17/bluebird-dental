@@ -1,0 +1,9 @@
+{
+  "name": "Bluebird Dental",
+  "short_name": "Bluebird",
+  "description": "A cozy 2D chibi dental clinic browser game.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#EDF6FC",
+  "theme_color": "#3B9AE1"
+}
